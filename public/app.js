@@ -1,7 +1,8 @@
 // Dashboard page. Loads the saved readings when opened and again when you
 // come back to the tab (SPEC decision 9). It never talks to Claude.
 
-import { barClass, span, ago, cardState, betterChoice } from './rules.js';
+// The ?v= makes the browser fetch the new file after an update instead of reusing an old copy.
+import { barClass, span, ago, cardState, betterChoice } from './rules.js?v=3';
 
 const main = document.getElementById('main');
 const updated = document.getElementById('updated');
@@ -13,18 +14,22 @@ let loading = false;
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtTime = (ms) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(ms);
-const fmtDay = (ms) => new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
+// Formatting a bad date throws in the browser, so these show "?" instead.
+const fmt = (opts) => { const f = new Intl.DateTimeFormat(undefined, opts); return (ms) => (Number.isFinite(ms) ? f.format(ms) : '?'); };
+const fmtTime = fmt({ hour: '2-digit', minute: '2-digit' });
+const fmtDay = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
 const dayKey = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
 function whenLabel(iso, now) {
   const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return 'unknown time';
   const diff = dayKey(ms) - dayKey(now);
   if (diff === 0) return `today ${fmtTime(ms)}`;
   if (diff === 1) return `tomorrow ${fmtTime(ms)}`;
   if (diff === -1) return `yesterday ${fmtTime(ms)}`;
   return `${fmtDay(ms)}, ${fmtTime(ms)}`;
 }
-const money = (v) => `$${Number(v).toFixed(2)}`;
+const money = (v) => (Number.isFinite(Number(v)) && v !== null ? `$${Number(v).toFixed(2)}` : '?');
+const pctOf = (w) => (w && Number.isFinite(Number(w.percent)) ? Number(w.percent) : null);
 
 async function getJson(url) {
   const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
@@ -45,6 +50,9 @@ function resetSub(iso, now) {
 }
 
 function metric(name, w, now, boost = null) {
+  if (pctOf(w) === null) {
+    return `<div class="metric"><div class="metric-row"><span class="metric-name">${esc(name)}</span><span class="metric-val grey">–</span></div><div class="metric-sub">Not in this reading.</div></div>`;
+  }
   if (!w.resetsAt) {
     // Only the 5-hour limit: no window is running because no message was sent in the last 5 hours.
     return `<div class="metric">
@@ -63,7 +71,8 @@ function metric(name, w, now, boost = null) {
 
 /** A dollar limit like "$24.15 / $500 used", with a bar. */
 function moneyMetric(name, d, now, sub = false) {
-  const pct = Math.min(100, Math.round((d.usedUsd / d.limitUsd) * 100));
+  const ratio = Number(d.usedUsd) / Number(d.limitUsd);
+  const pct = Number.isFinite(ratio) ? Math.max(0, Math.min(100, Math.round(ratio * 100))) : 0;
   return `<div class="metric${sub ? ' sub-metric' : ''}">
     <div class="metric-row"><span class="metric-name">${esc(name)}</span><span class="metric-money">${money(d.usedUsd)} / ${money(d.limitUsd)} used</span></div>
     <div class="bar"><span class="${barClass(pct)}" data-pct="${pct}"></span></div>${resetSub(d.resetsAt, now)}</div>`;
@@ -73,7 +82,7 @@ function moneyMetric(name, d, now, sub = false) {
 function covered(r, now) {
   let html = '';
   if (r.freeResetBy) {
-    const by = Date.parse(r.freeResetBy);
+    const by = Date.parse(r.freeResetBy) || 0;
     html += by > now
       ? `<div class="offer">Free limit reset available. Use it on Claude's Usage page by ${whenLabel(r.freeResetBy, now)}.</div>`
       : `<div class="offer grey">The free limit reset offer ended ${whenLabel(r.freeResetBy, now)}.</div>`;
@@ -99,11 +108,21 @@ function failBox(a, now) {
 }
 
 function card(a, now) {
+  try {
+    return cardHtml(a, now);
+  } catch (e) {
+    console.error('card', a && a.label, e);
+    return `<div class="card"><div class="card-head"><h2>${esc(a && a.label)}</h2><span class="pill failed">Display problem</span></div>
+      <div class="fail-box">Couldn't show this account's figures (${esc(e.message)}). They are saved; the history below still lists them.</div></div>`;
+  }
+}
+
+function cardHtml(a, now) {
   const st = cardState(a, now);
   const [pillClass, pillText] = {
     ok: ['ok', 'Up to date'], stale: ['stale', 'Old data'], failed: ['failed', 'Last refresh failed'],
     'failed-empty': ['failed', 'Last refresh failed'], none: ['none', 'Not refreshed'],
-  }[st];
+  }[st] || ['none', st];
   let body;
   if (!a.last) {
     body = `<div class="empty-card"><div class="big">No data yet</div>Open the Chrome profile for this account and click <b>Refresh</b> in the extension.</div>`;
@@ -135,14 +154,29 @@ function historyHtml(now) {
   }
   html += '<div class="table-wrap"><table><thead><tr><th>Time</th><th>Account</th><th class="num">5-hour</th><th class="num">Weekly</th><th class="num">Duet credit</th><th class="num">Duet 24-hour</th><th>Status</th></tr></thead><tbody>';
   for (const r of hist.rows) {
-    html += r.status === 'ok'
-      ? `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num">${r.fiveHour.percent}%${r.fiveHour.resetsAt ? '' : ' <span class="dash">(not started)</span>'}</td><td class="num">${r.weekly.percent}%${r.modelWeekly ? ` <span class="dash">(${esc(r.modelWeekly.name)} ${r.modelWeekly.percent}%)</span>` : ''}</td><td class="num">${duetCell(r)}</td><td class="num">${r.duetDaily ? `${money(r.duetDaily.usedUsd)} / ${money(r.duetDaily.limitUsd)}` : '<span class="dash">–</span>'}</td><td>OK</td></tr>`
-      : `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="err">Failed: ${esc(r.reason)}</td></tr>`;
+    try {
+      html += historyRow(r, now);
+    } catch (e) {
+      console.error('history row', r && r.id, e);
+      html += `<tr><td>${whenLabel(r && r.readAt, now)}</td><td>${esc(r && r.label)}</td><td colspan="5" class="err">Couldn't show this row (${esc(e.message)})</td></tr>`;
+    }
   }
   html += '</tbody></table></div>';
   if (hist.rows.length < hist.total) html += '<button class="more" id="more">Show more</button>';
   html += `<div class="hist-count">Showing ${hist.rows.length} of ${hist.total}</div></section>`;
   return html;
+}
+
+function cell(w) {
+  const p = pctOf(w);
+  if (p === null) return '<span class="dash">–</span>';
+  return `${p}%${w.resetsAt ? '' : ' <span class="dash">(not started)</span>'}`;
+}
+
+function historyRow(r, now) {
+  return r.status === 'ok'
+      ? `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num">${cell(r.fiveHour)}</td><td class="num">${cell(r.weekly)}${r.modelWeekly ? ` <span class="dash">(${esc(r.modelWeekly.name)} ${r.modelWeekly.percent}%)</span>` : ''}</td><td class="num">${duetCell(r)}</td><td class="num">${r.duetDaily ? `${money(r.duetDaily.usedUsd)} / ${money(r.duetDaily.limitUsd)}` : '<span class="dash">–</span>'}</td><td>OK</td></tr>`
+      : `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="err">Failed: ${esc(r.reason)}</td></tr>`;
 }
 
 // ---------- page ----------
@@ -152,7 +186,8 @@ function render() {
     main.innerHTML = `<div class="better warn">Refresh both accounts to compare them.</div>
       <div class="cards">${card({ label: 'Account 1', last: null, attempt: null }, now)}${card({ label: 'Account 2', last: null, attempt: null }, now)}</div>${historyHtml(now)}`;
   } else {
-    const b = betterChoice(state.accounts, now);
+    let b;
+    try { b = betterChoice(state.accounts, now); } catch (e) { console.error('better', e); b = { warn: true, text: 'Refresh both accounts to compare them.' }; }
     const better = b.warn
       ? `<div class="better warn">${esc(b.text)}</div>`
       : `<div class="better">Better to use now: <b>${esc(b.label)}</b> (${esc(b.why)}).</div>`;
@@ -173,9 +208,11 @@ function showLoading() {
   main.innerHTML = `<div class="cards">${sk}${sk}</div>`;
 }
 
-function showError() {
+function showError(e) {
+  if (e) console.error(e);
+  const detail = e && e.message ? `<div class="d">Details: ${esc(e.message)}</div>` : '';
   main.innerHTML = `<div class="error-page"><div class="t">Couldn't load your data</div>
-    <div class="d">Check your internet connection and try again. Your saved readings are not lost.</div>
+    <div class="d">Check your internet connection and try again. Your saved readings are not lost.</div>${detail}
     <button class="btn inline" id="retry">Try again</button></div>`;
   document.getElementById('retry').onclick = () => load(true);
 }
@@ -198,7 +235,7 @@ async function load(showSkeleton) {
     await loadHistory(false);
     render();
   } catch (e) {
-    if (e.message !== 'login') showError();
+    if (e.message !== 'login') showError(e);
   } finally {
     loading = false;
   }

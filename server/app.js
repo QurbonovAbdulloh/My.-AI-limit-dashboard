@@ -96,7 +96,8 @@ export function createApp({ config, pool, log = console }) {
     res.set('Cache-Control', 'no-store').sendFile(path.join(PUBLIC_DIR, 'index.html'));
   });
   // CSS and JS files hold no data, so they need no login.
-  app.use(express.static(PUBLIC_DIR, { index: false }));
+  // no-cache: the browser checks for a newer copy every time, so an update shows at once.
+  app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
   // ---------- data for the dashboard ----------
   app.get('/api/state', requireLogin, async (req, res, next) => {
