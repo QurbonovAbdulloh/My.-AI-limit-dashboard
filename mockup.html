@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AI Limit Dashboard: mockup (sample data)</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f0f1f4; --border: #dfe2e8;
+    --text: #15171c; --text-2: #4c5361; --muted: #8a909c;
+    --accent: #3b5bdb; --accent-text: #ffffff;
+    --green: #1f9d55; --amber: #c2700a; --red: #d63333; --grey: #a3a9b4;
+    --green-bg: #e6f6ed; --amber-bg: #fdf1e0; --red-bg: #fde8e8; --blue-bg: #e8edfc;
+    --demo: #7a4cc2; --demo-bg: #f3ecfc;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  }
+  [data-theme="dark"] {
+    --bg: #101216; --surface: #1a1d23; --surface-2: #23272f; --border: #2e333d;
+    --text: #eceef2; --text-2: #b4bac5; --muted: #7c8390;
+    --accent: #7c95f2; --accent-text: #0e1220;
+    --green: #3ccf7f; --amber: #f2a33a; --red: #f26b6b; --grey: #5d6470;
+    --green-bg: #15301f; --amber-bg: #3a2a12; --red-bg: #3a1a1a; --blue-bg: #1c2440;
+    --demo: #b78df5; --demo-bg: #251b36;
+    --shadow: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-theme="auto"] {
+      --bg: #101216; --surface: #1a1d23; --surface-2: #23272f; --border: #2e333d;
+      --text: #eceef2; --text-2: #b4bac5; --muted: #7c8390;
+      --accent: #7c95f2; --accent-text: #0e1220;
+      --green: #3ccf7f; --amber: #f2a33a; --red: #f26b6b; --grey: #5d6470;
+      --green-bg: #15301f; --amber-bg: #3a2a12; --red-bg: #3a1a1a; --blue-bg: #1c2440;
+      --demo: #b78df5; --demo-bg: #251b36;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* ---------- demo controls (not part of the product) ---------- */
+  .demo-bar { background: var(--demo-bg); border-bottom: 2px dashed var(--demo); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13px; }
+  .demo-bar strong { color: var(--demo); }
+  .demo-bar label { display: flex; gap: 6px; align-items: center; color: var(--text-2); }
+  .demo-bar select, .demo-bar button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
+  .demo-tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .03em; color: var(--demo); border: 1px dashed var(--demo); border-radius: 4px; padding: 1px 6px; }
+
+  .stage { display: flex; gap: 24px; padding: 20px 16px 40px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .device { flex: 1 1 640px; min-width: 0; max-width: 980px; background: var(--bg); }
+  .device.phone { flex: 0 0 390px; max-width: 390px; border: 10px solid #2a2d33; border-radius: 28px; min-height: 760px; overflow: hidden; }
+  .device.phone .app { padding: 14px; }
+  .side { flex: 0 1 340px; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 18px; }
+  .side-title { font-size: 12px; color: var(--muted); margin: 0 0 6px 2px; }
+
+  /* ---------- dashboard ---------- */
+  .app { padding: 4px 4px 24px; }
+  header.top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  header.top h1 { font-size: 20px; margin: 0; }
+  .sample-badge { font-size: 11px; font-weight: 700; background: var(--amber-bg); color: var(--amber); border-radius: 999px; padding: 2px 9px; letter-spacing: .03em; }
+  header.top .spacer { flex: 1; }
+  .link-btn { background: none; border: none; color: var(--accent); padding: 4px 2px; font-size: 14px; }
+
+  .better { background: var(--blue-bg); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+  .better.warn { background: var(--amber-bg); }
+  .better b { font-weight: 650; }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .device.phone .cards { grid-template-columns: 1fr; }
+  @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+  .card-head h2 { font-size: 17px; margin: 0; }
+  .pill { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .pill.ok { background: var(--green-bg); color: var(--green); }
+  .pill.stale { background: var(--amber-bg); color: var(--amber); }
+  .pill.failed { background: var(--red-bg); color: var(--red); }
+  .pill.none { background: var(--surface-2); color: var(--muted); }
+
+  .metric { margin-bottom: 14px; }
+  .metric-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .metric-name { color: var(--text-2); font-size: 14px; }
+  .metric-val { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .metric-val.grey { color: var(--grey); }
+  .bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 4px 0 5px; }
+  .bar > span { display: block; height: 100%; border-radius: 99px; }
+  .metric-sub { font-size: 13px; color: var(--muted); }
+  .metric-sub.note { color: var(--amber); }
+
+  .duet { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0 2px; border-top: 1px solid var(--border); font-size: 14px; }
+  .duet .v { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .duet .v.grey { color: var(--muted); font-weight: 400; font-size: 13px; }
+
+  .card-foot { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .card-foot.stale { color: var(--amber); }
+  .fail-box { margin-top: 10px; background: var(--red-bg); color: var(--red); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+
+  .empty-card { text-align: center; padding: 30px 10px; color: var(--text-2); }
+  .empty-card .big { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+
+  .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 6px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .error-page { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 30px 20px; text-align: center; }
+
+  /* history */
+  section.history { margin-top: 22px; }
+  .hist-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .hist-head h3 { margin: 0; font-size: 16px; }
+  .chips { display: flex; gap: 6px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+  .chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--surface-2); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+  td.err { color: var(--red); }
+  .more { display: block; margin: 10px auto 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 16px; font-size: 13px; }
+  .hist-count { font-size: 12px; color: var(--muted); text-align: center; margin-top: 6px; }
+
+  /* login */
+  .login { max-width: 340px; margin: 60px auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 26px 22px; box-shadow: var(--shadow); }
+  .login h1 { font-size: 19px; margin: 0 0 4px; }
+  .login p { margin: 0 0 16px; color: var(--text-2); font-size: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--text-2); }
+  .field input { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 15px; }
+  .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .btn { background: var(--accent); color: var(--accent-text); border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; width: 100%; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.secondary { background: var(--surface-2); color: var(--text); }
+  .form-msg { font-size: 13px; color: var(--red); margin: -4px 0 10px; min-height: 0; }
+  .demo-hint { margin-top: 12px; font-size: 12px; color: var(--demo); border-top: 1px dashed var(--demo); padding-top: 8px; }
+
+  /* ---------- extension popup ---------- */
+  .chrome { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .chrome-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .chrome-bar .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--grey); }
+  .popup { background: var(--surface); width: 320px; max-width: calc(100% - 20px); margin: 10px auto 12px; border: 1px solid var(--border); border-radius: 10px; padding: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.12); }
+  .popup-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .popup-head .name { font-weight: 700; font-size: 15px; }
+  .popup-head .sub { font-size: 12px; color: var(--muted); }
+  .gear { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+  .result { border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 10px; }
+  .result.ok { background: var(--green-bg); color: var(--green); }
+  .result.err { background: var(--red-bg); color: var(--red); }
+  .result.info { background: var(--surface-2); color: var(--text-2); }
+  .result .row2 { color: var(--text-2); margin-top: 2px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: rot .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .popup .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .next-result { font-size: 12px; color: var(--demo); margin: 0 12px 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .next-result select { background: var(--surface); border: 1px dashed var(--demo); border-radius: 6px; padding: 2px 6px; font-size: 12px; }
+</style>
+</head>
+<body data-theme="auto">
+
+<!-- ===================== DEMO CONTROLS: not part of the product ===================== -->
+<div class="demo-bar" id="demoBar">
+  <strong>Mockup controls</strong><span class="demo-tag">DEMO ONLY · NOT IN THE PRODUCT</span>
+  <label>Scenario
+    <select id="scenario">
+      <option value="normal">Both fresh (normal)</option>
+      <option value="firstRun">First run: no data yet</option>
+      <option value="oneEmpty">Account B never refreshed</option>
+      <option value="stale">Account B is stale (4h old)</option>
+      <option value="failed">Account A: last refresh failed</option>
+      <option value="resetPassed">Account A: 5-hour reset has passed</option>
+      <option value="weeklyHigh">Account A near weekly limit (93%)</option>
+      <option value="loading">Dashboard loading</option>
+      <option value="loadError">Dashboard can't load data</option>
+      <option value="popupSetup">Extension B not set up yet</option>
+    </select>
+  </label>
+  <label>Theme
+    <select id="theme"><option value="auto">Follow device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  </label>
+  <label>Screen
+    <select id="width"><option value="desktop">Computer</option><option value="phone">Phone (390px)</option></select>
+  </label>
+  <button id="resetDemo">Back to login</button>
+  <span style="color:var(--muted)">Demo clock: Tue 22 Dec 2026, 14:05 (Tashkent)</span>
+</div>
+
+<div class="stage">
+  <!-- ===================== DASHBOARD (the product) ===================== -->
+  <div class="device" id="device">
+    <div class="app" id="app"></div>
+  </div>
+
+  <!-- ===================== EXTENSION POPUPS (the product, shown in fake Chrome windows) ===================== -->
+  <div class="side" id="side">
+    <div>
+      <div class="side-title">Chrome profile 1 · extension popup</div>
+      <div class="chrome" data-acct="A"></div>
+    </div>
+    <div>
+      <div class="side-title">Chrome profile 2 · extension popup</div>
+      <div class="chrome" data-acct="B"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Everything below uses SAMPLE DATA. There is no server.
+   "Now" is frozen at 22 Dec 2026 14:05 Tashkent (09:05 UTC)
+   so that the countdowns always read the same.
+   ============================================================ */
+const TZ = 'Asia/Tashkent';
+const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+let NOW = Date.UTC(2026, 11, 22, 9, 5);
+const STALE_AFTER = 3 * HOUR;      // SPEC 4.3
+const WEEKLY_SKIP = 90;            // SPEC 4.5
+const PAGE = 20;                   // SPEC 4.6
+const at = (h, m, dayOffset = 0) => Date.UTC(2026, 11, 22 + dayOffset, h - 5, m); // Tashkent wall clock -> UTC ms
+
+const S = {};          // app state
+function freshState() {
+  return {
+    view: 'login', dash: 'ok', loginFails: 0, locked: false, loginMsg: '',
+    filter: 'all', shown: PAGE, width: S.width || 'desktop',
+    acct: {
+      A: { label: 'Account A', last: null, attempt: null },
+      B: { label: 'Account B', last: null, attempt: null },
+    },
+    history: [],
+    popup: {
+      A: { configured: true, settingsOpen: false, busy: null, result: null, next: 'ok', url: 'https://ai-limits.up.railway.app', key: 'sk_live_9f3c…', label: 'Account A' },
+      B: { configured: true, settingsOpen: false, busy: null, result: null, next: 'ok', url: 'https://ai-limits.up.railway.app', key: 'sk_live_9f3c…', label: 'Account B' },
+    },
+  };
+}
+
+/* ---------- sample history (oldest -> newest) ---------- */
+function seedHistory() {
+  const rows = [];
+  // two days back, both accounts, a few refreshes a day
+  const plan = [
+    ['A', at(9,10,-2), 12, 1, 401.20], ['B', at(9,25,-2), 8, 41, null],
+    ['A', at(13,40,-2), 55, 4, 395.10], ['B', at(14,5,-2), 47, 45, null],
+    ['A', at(18,20,-2), 81, 7, 388.00], ['B', at(18,35,-2), 70, 49, null],
+    ['A', at(21,50,-2), 23, 8, 386.30],
+    ['B', at(8,55,-1), 5, 52, null], ['A', at(9,5,-1), 3, 8, 386.30],
+    ['A', at(11,30,-1), 38, 10, 371.80], ['B', at(11,45,-1), 29, 55, null],
+    ['A', at(15,10,-1), 'ERR', 'couldn\u2019t reach the dashboard'],
+    ['A', at(15,12,-1), 64, 12, 360.00], ['B', at(15,20,-1), 52, 58, null],
+    ['B', at(19,0,-1), 91, 61, null], ['A', at(19,15,-1), 12, 13, 344.50],
+    ['A', at(22,40,-1), 40, 14, 331.90], ['B', at(22,45,-1), 15, 62, null],
+    ['A', at(9,40), 6, 14, 325.00], ['B', at(10,15), 8, 62, null],
+    ['A', at(11,40), 21, 16, 318.20], ['B', at(11,50), 55, 63, null],
+  ];
+  for (const p of plan) {
+    if (p[2] === 'ERR') rows.push({ acct: p[0], time: p[1], status: 'error', reason: p[3] });
+    else rows.push({ acct: p[0], time: p[1], h5: p[2], wk: p[3], duet: p[4], status: 'ok' });
+  }
+  return rows;
+}
+
+function reading(acct, time, h5, h5Reset, wk, wkReset, duet) {
+  return { acct, time, h5, h5Reset, wk, wkReset, duet, status: 'ok' };
+}
+function addOk(r) {
+  S.acct[r.acct].last = r;
+  S.acct[r.acct].attempt = { time: r.time, status: 'ok' };
+  S.history.push({ acct: r.acct, time: r.time, h5: r.h5, wk: r.wk, duet: r.duet, status: 'ok' });
+}
+function addErr(acct, time, reason) {
+  S.acct[acct].attempt = { time, status: 'error', reason };
+  S.history.push({ acct, time, status: 'error', reason });
+}
+
+/* ---------- scenarios ---------- */
+function applyScenario(name) {
+  NOW = Date.UTC(2026, 11, 22, 9, 5);           // every scenario starts at the demo clock
+  const keepView = S.view === 'dash';
+  Object.assign(S, freshState());
+  if (keepView) S.view = 'dash';
+  const hist = seedHistory();
+  const latestA = reading('A', at(13,52), 42, at(14,35), 18, at(9,0,5), 312.40);
+  const latestB = reading('B', at(13,47), 78, at(15,10), 64, at(21,0,3), null);
+
+  if (name === 'firstRun') { S.history = []; }
+  else {
+    S.history = hist;
+    // the last seeded row of each account becomes its "last" (good) reading
+    for (const k of ['A', 'B']) {
+      const h = [...hist].reverse().find(r => r.acct === k && r.status === 'ok');
+      S.acct[k].last = reading(k, h.time, h.h5, k === 'A' ? at(14,35) : at(15,10), h.wk, k === 'A' ? at(9,0,5) : at(21,0,3), h.duet);
+      S.acct[k].attempt = { time: h.time, status: 'ok' };
+    }
+    if (name === 'normal' || name === 'popupSetup' || name === 'loading' || name === 'loadError') { addOk(latestB); addOk(latestA); }
+    if (name === 'oneEmpty') { S.history = S.history.filter(r => r.acct === 'A'); S.acct.B = { label: 'Account B', last: null, attempt: null }; addOk(latestA); }
+    if (name === 'stale') { addOk(latestA);
+      // B's last good reading is from 10:15, which is 3h 50m before the demo clock
+      S.history = S.history.filter(r => !(r.acct === 'B' && r.time > at(10,20)));
+      S.acct.B.last = reading('B', at(10,15), 8, at(15,10), 62, at(21,0,3), null);
+      S.acct.B.attempt = { time: at(10,15), status: 'ok' };
+    }
+    if (name === 'failed') { addOk(latestB); addErr('A', at(14,2), 'not signed in to Claude in this Chrome profile'); }
+    if (name === 'resetPassed') { addOk(latestB); addOk(reading('A', at(13,20), 88, at(13,40), 20, at(9,0,5), 314.90)); }
+    if (name === 'weeklyHigh') { S.history = S.history.filter(r => r.acct !== 'A'); addOk(reading('B', at(13,47), 61, at(15,10), 64, at(21,0,3), null)); addOk(reading('A', at(13,52), 22, at(16,40), 93, at(18,0,1), 312.40)); }
+  }
+  S.history.sort((a, b) => a.time - b.time);
+  if (name === 'loading') S.dash = 'loading';
+  if (name === 'loadError') S.dash = 'error';
+  if (name === 'popupSetup') { S.popup.B.configured = false; S.popup.B.settingsOpen = true; S.popup.B.key = ''; S.popup.B.url = ''; }
+  render();
+}
+
+/* ---------- formatting ---------- */
+const fmtTime = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(t);
+const fmtDay = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' }).format(t);
+const dayIndex = t => Math.floor((t + 5 * HOUR) / DAY);
+function whenLabel(t) {
+  const d = dayIndex(t) - dayIndex(NOW);
+  if (d === 0) return 'today ' + fmtTime(t);
+  if (d === 1) return 'tomorrow ' + fmtTime(t);
+  if (d === -1) return 'yesterday ' + fmtTime(t);
+  return fmtDay(t) + ', ' + fmtTime(t);
+}
+function span(ms) {                       // SPEC 4.3
+  const m = Math.round(ms / MIN);
+  if (m < 60) return m + 'm';
+  if (m < 24 * 60) return Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+  const h = Math.floor(m / 60);
+  return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+}
+function ago(t) {
+  const ms = NOW - t;
+  if (ms < MIN) return 'just now';
+  return span(ms) + ' ago';
+}
+const money = v => '$' + v.toFixed(2);
+const barColor = p => p >= 80 ? 'var(--red)' : p >= 50 ? 'var(--amber)' : 'var(--green)';  // SPEC 4.3
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- card status ---------- */
+function cardState(k) {
+  const a = S.acct[k];
+  if (!a.last && !a.attempt) return 'none';
+  const failed = a.attempt && a.attempt.status === 'error' && (!a.last || a.attempt.time > a.last.time);
+  if (!a.last) return 'failed-empty';
+  if (failed) return 'failed';
+  if (NOW - a.last.time > STALE_AFTER) return 'stale';
+  return 'ok';
+}
+
+/* ---------- "Better to use now" (SPEC 4.5) ---------- */
+function betterLine() {
+  const st = { A: cardState('A'), B: cardState('B') };
+  const resetPassed = k => S.acct[k].last && (S.acct[k].last.h5Reset <= NOW || S.acct[k].last.wkReset <= NOW);
+  if (st.A !== 'ok' || st.B !== 'ok' || resetPassed('A') || resetPassed('B'))
+    return { warn: true, html: 'Refresh both accounts to compare them.' };
+  const cand = ['A', 'B'].filter(k => S.acct[k].last.wk < WEEKLY_SKIP);
+  if (!cand.length) return { warn: true, html: 'Both accounts are close to their weekly limit.' };
+  cand.sort((x, y) => {
+    const a = S.acct[x].last, b = S.acct[y].last;
+    return a.h5 - b.h5 || a.wk - b.wk;
+  });
+  const k = cand[0], r = S.acct[k].last;
+  let why = `5-hour limit ${r.h5}% used`;
+  const other = k === 'A' ? 'B' : 'A';
+  if (!cand.includes(other)) why += `; ${esc(S.acct[other].label)} is at ${S.acct[other].last.wk}% of its weekly limit`;
+  return { warn: false, html: `Better to use now: <b>${esc(S.acct[k].label)}</b> (${why}).` };
+}
+
+/* ---------- render: dashboard ---------- */
+function metricHTML(name, pct, reset) {
+  const passed = reset <= NOW;
+  const color = passed ? 'var(--grey)' : barColor(pct);
+  const sub = passed
+    ? `<div class="metric-sub note">Reset ${whenLabel(reset)}. Refresh to see the new figure.</div>`
+    : `<div class="metric-sub">Resets in ${span(reset - NOW)} · ${whenLabel(reset)}</div>`;
+  return `<div class="metric">
+    <div class="metric-row"><span class="metric-name">${name}</span><span class="metric-val ${passed ? 'grey' : ''}">${pct}%</span></div>
+    <div class="bar"><span style="width:${pct}%;background:${color}"></span></div>${sub}</div>`;
+}
+
+function cardHTML(k) {
+  const a = S.acct[k], st = cardState(k);
+  const pill = { ok: ['ok', 'Up to date'], stale: ['stale', 'Old data'], failed: ['failed', 'Last refresh failed'], 'failed-empty': ['failed', 'Last refresh failed'], none: ['none', 'Not refreshed'] }[st];
+  let body;
+  if (st === 'none' || st === 'failed-empty') {
+    body = `<div class="empty-card"><div class="big">No data yet</div>Open the Chrome profile for this account and click <b>Refresh</b> in the extension.</div>`;
+    if (st === 'failed-empty') body += failBox(a);
+  } else {
+    const r = a.last;
+    body = metricHTML('5-hour limit', r.h5, r.h5Reset) + metricHTML('Weekly limit', r.wk, r.wkReset) +
+      `<div class="duet"><span>Claude Duet credit left</span>${r.duet == null ? '<span class="v grey">not shown for this account</span>' : `<span class="v">${money(r.duet)}</span>`}</div>` +
+      `<div class="card-foot ${st === 'stale' ? 'stale' : ''}">Last refreshed ${ago(r.time)} (${whenLabel(r.time)})${st === 'stale' ? '. Data is more than 3 hours old.' : ''}</div>` +
+      (st === 'failed' ? failBox(a) : '');
+  }
+  return `<div class="card" data-card="${k}"><div class="card-head"><h2>${esc(a.label)}</h2><span class="pill ${pill[0]}">${pill[1]}</span></div>${body}</div>`;
+}
+function failBox(a) {
+  return `<div class="fail-box">Last refresh failed ${whenLabel(a.attempt.time)}: ${esc(a.attempt.reason)}.${a.last ? ' Showing figures from ' + whenLabel(a.last.time) + '.' : ''}</div>`;
+}
+
+function historyHTML() {
+  const rows = [...S.history].reverse().filter(r => S.filter === 'all' || r.acct === S.filter);
+  const shown = rows.slice(0, S.shown);
+  const chip = (v, t) => `<button class="chip ${S.filter === v ? 'on' : ''}" data-filter="${v}">${t}</button>`;
+  let html = `<section class="history"><div class="hist-head"><h3>History</h3><div class="chips">${chip('all', 'All')}${chip('A', esc(S.acct.A.label))}${chip('B', esc(S.acct.B.label))}</div></div>`;
+  if (!rows.length) {
+    return html + `<div class="table-wrap"><div class="empty-card">No refreshes yet. Each click on Refresh in the extension adds a row here.</div></div></section>`;
+  }
+  html += `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Account</th><th class="num">5-hour</th><th class="num">Weekly</th><th class="num">Duet credit</th><th>Status</th></tr></thead><tbody>`;
+  for (const r of shown) {
+    html += r.status === 'ok'
+      ? `<tr><td>${whenLabel(r.time)}</td><td>${esc(S.acct[r.acct].label)}</td><td class="num">${r.h5}%</td><td class="num">${r.wk}%</td><td class="num">${r.duet == null ? '<span style="color:var(--muted)">–</span>' : money(r.duet)}</td><td>OK</td></tr>`
+      : `<tr><td>${whenLabel(r.time)}</td><td>${esc(S.acct[r.acct].label)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="err">Failed: ${esc(r.reason)}</td></tr>`;
+  }
+  html += `</tbody></table></div>`;
+  if (rows.length > shown.length) html += `<button class="more" id="more">Show more</button>`;
+  html += `<div class="hist-count">Showing ${shown.length} of ${rows.length}</div></section>`;
+  return html;
+}
+
+function renderApp() {
+  const app = document.getElementById('app');
+  if (S.view === 'login') {
+    app.innerHTML = `<div class="login">
+      <h1>AI limits</h1><p>Private dashboard. Enter your password.</p>
+      <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" ${S.locked ? 'disabled' : ''}></div>
+      <div class="form-msg" id="loginMsg">${S.loginMsg}</div>
+      <button class="btn" id="loginBtn" ${S.locked ? 'disabled' : ''}>Log in</button>
+      <div class="demo-hint">Demo only: the password is <b>demo</b>. Five wrong tries lock the login for 15 minutes.</div>
+    </div>`;
+    const go = () => login(document.getElementById('pw').value);
+    document.getElementById('loginBtn').onclick = go;
+    document.getElementById('pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+    return;
+  }
+  const head = `<header class="top"><h1>AI limits</h1><span class="sample-badge">SAMPLE DATA</span><span class="spacer"></span><button class="link-btn" id="logout">Log out</button></header>`;
+  if (S.dash === 'loading') {
+    const sk = `<div class="card"><div class="skeleton" style="height:20px;width:40%;margin-bottom:18px"></div><div class="skeleton" style="height:14px;margin-bottom:10px"></div><div class="skeleton" style="height:8px;margin-bottom:22px"></div><div class="skeleton" style="height:14px;margin-bottom:10px"></div><div class="skeleton" style="height:8px"></div></div>`;
+    app.innerHTML = head + `<div class="better"><span class="skeleton" style="display:inline-block;height:12px;width:60%"></span></div><div class="cards">${sk}${sk}</div>`;
+  } else if (S.dash === 'error') {
+    app.innerHTML = head + `<div class="error-page"><div style="font-weight:650;margin-bottom:6px">Couldn't load your data</div><div style="color:var(--text-2);font-size:14px;margin-bottom:14px">Check your internet connection and try again. Your saved readings are not lost.</div><button class="btn" style="width:auto" id="retryLoad">Try again</button></div>`;
+    document.getElementById('retryLoad').onclick = () => { S.dash = 'loading'; render(); setTimeout(() => { S.dash = 'ok'; render(); }, 900); };
+  } else {
+    const b = betterLine();
+    app.innerHTML = head + `<div class="better ${b.warn ? 'warn' : ''}" id="better">${b.html}</div><div class="cards">${cardHTML('A')}${cardHTML('B')}</div>` + historyHTML();
+    app.querySelectorAll('[data-filter]').forEach(el => el.onclick = () => { S.filter = el.dataset.filter; S.shown = PAGE; render(); });
+    const more = document.getElementById('more'); if (more) more.onclick = () => { S.shown += PAGE; render(); };
+  }
+  document.getElementById('logout').onclick = () => { S.view = 'login'; S.loginMsg = ''; render(); };
+}
+
+function login(pw) {
+  if (S.locked) return;
+  if (!pw) { S.loginMsg = 'Enter your password.'; return render(); }
+  if (pw !== 'demo') {
+    S.loginFails++;
+    if (S.loginFails >= 5) { S.locked = true; S.loginMsg = 'Too many wrong tries. Login is locked for 15 minutes.'; }
+    else S.loginMsg = 'Wrong password.';
+    return render();
+  }
+  S.loginFails = 0; S.loginMsg = ''; S.view = 'dash';
+  if (S.dash === 'ok') { S.dash = 'loading'; render(); setTimeout(() => { if (S.dash === 'loading' && document.getElementById('scenario').value !== 'loading') { S.dash = 'ok'; render(); } }, 700); return; }
+  render();
+}
+
+/* ---------- render: extension popups ---------- */
+const NEXT = {
+  ok: 'Works',
+  notSignedIn: 'Not signed in to Claude',
+  cantRead: 'Can\u2019t read the Usage page',
+  missing: 'Weekly figure missing',
+  unreachable: 'Dashboard unreachable',
+  wrongKey: 'Wrong secret key',
+};
+function popupHTML(k) {
+  const p = S.popup[k], a = S.acct[k];
+  let inner;
+  if (p.settingsOpen) {
+    inner = `<div class="popup-head"><div><div class="name">Settings</div><div class="sub">Saved in this Chrome profile only</div></div>${p.configured ? `<button class="gear" data-act="close">Close</button>` : ''}</div>
+      ${!p.configured ? '<div class="result info" style="margin:0 0 10px">Fill this in once. Then click Refresh any time.</div>' : ''}
+      <div class="field"><label>Dashboard address</label><input data-f="url" value="${esc(p.url)}" placeholder="https://…up.railway.app"></div>
+      <div class="field"><label>Secret key</label><input data-f="key" type="password" value="${esc(p.key)}" placeholder="Paste the key from Railway"></div>
+      <div class="field"><label>Account name on the dashboard</label><input data-f="label" value="${esc(p.label)}"></div>
+      <div class="form-msg" data-msg></div>
+      <button class="btn" data-act="save">Save</button>`;
+  } else {
+    let res = '';
+    if (p.busy) res = `<div class="result info"><span class="spin"></span>${p.busy}</div>`;
+    else if (p.result) res = `<div class="result ${p.result.ok ? 'ok' : 'err'}">${p.result.text}${p.result.sub ? `<div class="row2">${p.result.sub}</div>` : ''}</div>`;
+    else if (a.attempt) res = `<div class="result info">Last refresh: ${whenLabel(a.attempt.time)} · ${a.attempt.status === 'ok' ? 'sent' : 'failed'}</div>`;
+    else res = `<div class="result info">Not refreshed yet.</div>`;
+    inner = `<div class="popup-head"><div><div class="name">${esc(p.label)}</div><div class="sub">AI limit sender</div></div><button class="gear" data-act="settings">⚙ Settings</button></div>
+      <button class="btn" data-act="refresh" ${p.busy ? 'disabled' : ''}>${p.busy ? 'Refreshing…' : 'Refresh'}</button>
+      ${res}
+      ${p.result && p.result.retry ? '<button class="btn secondary" style="margin-top:8px" data-act="refresh">Try again</button>' : ''}
+      <div class="note">Reads this profile's Claude Settings › Usage and sends only the numbers.</div>`;
+  }
+  const opts = Object.entries(NEXT).map(([v, t]) => `<option value="${v}" ${p.next === v ? 'selected' : ''}>${t}</option>`).join('');
+  return `<div class="chrome-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;claude.ai</div>
+    <div class="popup">${inner}</div>
+    <div class="next-result">Demo only · next refresh result: <select data-next>${opts}</select></div>`;
+}
+
+function renderPopups() {
+  document.querySelectorAll('.chrome[data-acct]').forEach(box => {
+    const k = box.dataset.acct;
+    box.innerHTML = popupHTML(k);
+    box.querySelector('[data-next]').onchange = e => { S.popup[k].next = e.target.value; };
+    box.querySelectorAll('[data-act]').forEach(btn => btn.onclick = () => popupAction(k, btn.dataset.act, box));
+  });
+}
+
+function popupAction(k, act, box) {
+  const p = S.popup[k];
+  if (act === 'settings') { p.settingsOpen = true; p.result = null; return renderPopups(); }
+  if (act === 'close') { p.settingsOpen = false; return renderPopups(); }
+  if (act === 'save') {
+    const v = f => box.querySelector(`[data-f="${f}"]`).value.trim();
+    const url = v('url'), key = v('key'), label = v('label');
+    const msg = box.querySelector('[data-msg]');
+    if (!/^https:\/\//.test(url)) { msg.textContent = 'The dashboard address must start with https://'; return; }
+    if (!key) { msg.textContent = 'Paste the secret key.'; return; }
+    if (!label) { msg.textContent = 'Give this account a name.'; return; }
+    Object.assign(p, { url, key, label, configured: true, settingsOpen: false });
+    return renderPopups();
+  }
+  if (act === 'refresh') doRefresh(k);
+}
+
+function doRefresh(k) {
+  const p = S.popup[k];
+  if (p.busy) return;                              // SPEC 6: no double refresh
+  p.result = null; p.busy = 'Reading Claude usage…'; renderPopups();
+  setTimeout(() => {
+    if (p.next === 'unreachable' || p.next === 'wrongKey' || p.next === 'missing') {
+      if (p.next === 'missing') { p.busy = null; p.result = { ok: false, text: 'Found the 5-hour limit but not the weekly limit. Nothing was sent.' }; return renderPopups(); }
+      p.busy = 'Sending to your dashboard…'; renderPopups();
+      return setTimeout(() => {
+        p.busy = null;
+        p.result = p.next === 'unreachable'
+          ? { ok: false, text: 'Couldn\u2019t reach your dashboard. Nothing was saved.', retry: true }
+          : { ok: false, text: 'Dashboard refused the data: check the secret key in Settings.' };
+        renderPopups();
+      }, 600);
+    }
+    p.busy = 'Sending to your dashboard…'; renderPopups();
+    setTimeout(() => {
+      p.busy = null;
+      NOW += MIN;                                     // demo clock moves one minute per refresh
+      S.acct[k].label = p.label;
+      if (p.next === 'notSignedIn' || p.next === 'cantRead') {
+        const reason = p.next === 'notSignedIn' ? 'not signed in to Claude in this Chrome profile' : 'couldn\u2019t read the usage figures';
+        addErr(k, NOW, reason);
+        p.result = { ok: false, text: p.next === 'notSignedIn' ? 'Not signed in to Claude in this profile. Sign in and try again.' : 'Couldn\u2019t read the usage figures. Claude may have changed the page.', sub: 'The failed attempt was recorded on the dashboard.' };
+      } else {
+        const prev = S.acct[k].last;
+        let h5, h5Reset, wk, wkReset, duet;
+        if (!prev) { h5 = k === 'A' ? 35 : 50; h5Reset = NOW + 3 * HOUR + 20 * MIN; wk = k === 'A' ? 15 : 60; wkReset = k === 'A' ? at(9,0,5) : at(21,0,3); duet = k === 'A' ? 320.00 : null; }
+        else {
+          const h5New = prev.h5Reset <= NOW;
+          h5 = h5New ? 4 : Math.min(100, prev.h5 + 5);
+          h5Reset = h5New ? NOW + 5 * HOUR : prev.h5Reset;
+          const wkNew = prev.wkReset <= NOW;
+          wk = wkNew ? 1 : Math.min(100, prev.wk + 1);
+          wkReset = wkNew ? NOW + 7 * DAY : prev.wkReset;
+          duet = prev.duet == null ? null : Math.round((prev.duet - 1.85) * 100) / 100;
+        }
+        addOk(reading(k, NOW, h5, h5Reset, wk, wkReset, duet));
+        p.result = { ok: true, text: 'Sent ✓', sub: `5-hour ${h5}% · weekly ${wk}%${duet == null ? '' : ' · Duet ' + money(duet)}` };
+      }
+      render();
+    }, 600);
+  }, 800);
+}
+
+/* ---------- glue ---------- */
+function render() { renderApp(); renderPopups(); }
+
+document.getElementById('scenario').onchange = e => applyScenario(e.target.value);
+document.getElementById('theme').onchange = e => { document.body.dataset.theme = e.target.value; };
+document.getElementById('width').onchange = e => {
+  S.width = e.target.value;
+  document.getElementById('device').classList.toggle('phone', S.width === 'phone');
+};
+document.getElementById('resetDemo').onclick = () => { NOW = Date.UTC(2026, 11, 22, 9, 5); S.view = 'login'; applyScenario(document.getElementById('scenario').value); S.view = 'login'; render(); };
+
+applyScenario('normal');
+</script>
+</body>
+</html>

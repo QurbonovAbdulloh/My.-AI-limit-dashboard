@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "AI Limit Sender",
+  "version": "1.0.0",
+  "description": "On click, reads this profile's Claude usage limits and sends only the numbers to your private dashboard.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI Limit Sender"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://claude.ai/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*"]
+}

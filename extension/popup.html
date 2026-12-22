@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <!-- main view -->
+  <section id="mainView" class="hidden">
+    <div class="head">
+      <div><div class="name" id="name"></div><div class="sub">AI limit sender</div></div>
+      <button class="small" id="openSettings">⚙ Settings</button>
+    </div>
+    <button class="btn" id="refresh">Refresh</button>
+    <div id="result"></div>
+    <div id="warning" class="result warn hidden"></div>
+    <div class="note">Reads this profile's Claude Settings › Usage and sends only the numbers.</div>
+  </section>
+
+  <!-- settings view -->
+  <section id="settingsView" class="hidden">
+    <div class="head">
+      <div><div class="name">Settings</div><div class="sub">Saved in this Chrome profile only</div></div>
+      <button class="small hidden" id="closeSettings">Close</button>
+    </div>
+    <div id="firstTime" class="result info hidden">Fill this in once. Then click Refresh any time.</div>
+    <label class="field">Dashboard address
+      <input id="url" type="url" placeholder="https://…up.railway.app" autocomplete="off"></label>
+    <label class="field">Secret key
+      <input id="key" type="password" placeholder="Paste EXTENSION_KEY from Railway" autocomplete="off"></label>
+    <label class="field">Account name on the dashboard
+      <input id="label" type="text" maxlength="40" placeholder="Account A"></label>
+    <div class="form-msg" id="formMsg"></div>
+    <button class="btn" id="save">Save</button>
+  </section>
+
+  <!-- details: shown under both views, so a test read works before Settings are filled in -->
+  <div class="links"><button class="linkish" id="toggleDetails">Show details</button></div>
+  <div id="details" class="hidden">
+    <button class="btn secondary" id="testRead">Test read (sends nothing)</button>
+    <div id="testResult"></div>
+    <pre id="log">No details yet.</pre>
+  </div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
