@@ -103,3 +103,13 @@ td.err { color: var(--red); white-space: normal; min-width: 200px; }
 .btn.inline { width: auto; }
 .btn:disabled { opacity: .5; cursor: default; }
 .form-msg { font-size: 13px; color: var(--red); margin: -4px 0 10px; }
+
+/* 2x badge, "Usage covered for you" block */
+.badge { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 650; color: var(--accent); background: var(--blue-bg); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+.covered { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+.covered-title { font-size: 13px; font-weight: 650; color: var(--text-2); margin-bottom: 8px; }
+.covered .duet { border-top: 0; padding: 2px 0 10px; }
+.metric-money { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub-metric { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--border); }
+.offer { font-size: 13px; color: var(--green); background: var(--green-bg); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.offer.grey { color: var(--muted); background: var(--surface-2); }

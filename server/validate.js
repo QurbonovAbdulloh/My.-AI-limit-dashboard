@@ -3,7 +3,10 @@
 // cookie or a token sent by mistake) makes the whole request fail, so it
 // can never end up in the database. SPEC 4.2 and 5.
 
-const TOP_OK = ['label', 'installId', 'readAt', 'status', 'method', 'fiveHour', 'weekly', 'modelWeekly', 'duetCreditUsd'];
+const TOP_OK = ['label', 'installId', 'readAt', 'status', 'method', 'fiveHour', 'weekly', 'modelWeekly', 'duetCreditUsd',
+  'fiveHourBoost', 'weeklyBoost', 'holiday', 'freeResetBy', 'duet', 'duetDaily'];
+const MONEY_KEYS = ['usedUsd', 'limitUsd', 'resetsAt'];
+const HOLIDAY_KEYS = ['multiplier', 'endsAt'];
 const TOP_ERROR = ['label', 'installId', 'readAt', 'status', 'method', 'reason'];
 const WINDOW_KEYS = ['percent', 'resetsAt'];
 const MODEL_KEYS = ['name', 'percent', 'resetsAt'];
@@ -27,16 +30,55 @@ function parsePercent(v) {
   return Math.round(v);                         // SPEC 4.3: whole number, never estimated
 }
 
-function parseWindow(v, label, errors, now) {
+// allowNoReset: only the 5-hour limit. resetsAt: null means no 5-hour window is
+// running yet (the account hasn't sent a message in the last 5 hours).
+function parseWindow(v, label, errors, now, allowNoReset = false) {
   if (!isObj(v)) { errors.push(`${label} is missing`); return null; }
   const extra = extraKeys(v, WINDOW_KEYS);
   if (extra.length) errors.push(`${label} has unknown fields: ${extra.join(', ')}`);
   const percent = parsePercent(v.percent);
   if (percent === null) errors.push(`${label}.percent must be a number from 0 to 100`);
+  if (allowNoReset && v.resetsAt === null) return { percent, resetsAt: null };
   const resetsAt = parseDate(v.resetsAt);
-  if (!resetsAt) errors.push(`${label}.resetsAt must be a date`);
+  if (!resetsAt) errors.push(`${label}.resetsAt must be a date${allowNoReset ? ' or null' : ''}`);
   else if (resetsAt.getTime() > now + 32 * 24 * 3600 * 1000) errors.push(`${label}.resetsAt is too far ahead`);
   return { percent, resetsAt };
+}
+
+const absent = (v) => v === undefined || v === null;
+
+function optionalDate(v, label, errors, now) {
+  if (absent(v)) return null;
+  const d = parseDate(v);
+  if (!d) { errors.push(`${label} must be a date or null`); return null; }
+  if (d.getTime() > now + 400 * 24 * 3600 * 1000) errors.push(`${label} is too far ahead`);
+  return d;
+}
+
+function optionalBoost(v, label, errors) {
+  if (absent(v)) return null;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 1 || v > 10) { errors.push(`${label} must be a number from 1 to 10`); return null; }
+  return Math.round(v * 10) / 10;
+}
+
+function optionalMoney(v, label, errors, now) {
+  if (absent(v)) return null;
+  if (!isObj(v)) { errors.push(`${label} must be an object or null`); return null; }
+  const extra = extraKeys(v, MONEY_KEYS);
+  if (extra.length) errors.push(`${label} has unknown fields: ${extra.join(', ')}`);
+  const ok = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000;
+  if (!ok(v.usedUsd)) errors.push(`${label}.usedUsd must be a number from 0 to 100000`);
+  if (!ok(v.limitUsd) || v.limitUsd === 0) errors.push(`${label}.limitUsd must be a number above 0`);
+  const resetsAt = optionalDate(v.resetsAt, `${label}.resetsAt`, errors, now);
+  return { usedUsd: Math.round(v.usedUsd * 100) / 100, limitUsd: Math.round(v.limitUsd * 100) / 100, resetsAt };
+}
+
+function optionalHoliday(v, errors, now) {
+  if (absent(v)) return null;
+  if (!isObj(v)) { errors.push('holiday must be an object or null'); return null; }
+  const extra = extraKeys(v, HOLIDAY_KEYS);
+  if (extra.length) errors.push(`holiday has unknown fields: ${extra.join(', ')}`);
+  return { multiplier: optionalBoost(v.multiplier, 'holiday.multiplier', errors), endsAt: optionalDate(v.endsAt, 'holiday.endsAt', errors, now) };
 }
 
 /**
@@ -70,14 +112,15 @@ export function validateReading(body, now = Date.now()) {
   }
 
   const value = { label, installId, readAt, status, method, reason: null,
-    fiveHour: null, weekly: null, modelWeekly: null, duetCreditUsd: null };
+    fiveHour: null, weekly: null, modelWeekly: null, duetCreditUsd: null,
+    fiveHourBoost: null, weeklyBoost: null, holiday: null, freeResetBy: null, duet: null, duetDaily: null };
 
   if (status === 'error') {
     const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
     if (!reason || reason.length > 200) errors.push('reason must be 1 to 200 characters');
     value.reason = reason;
   } else {
-    value.fiveHour = parseWindow(body.fiveHour, 'fiveHour', errors, now);
+    value.fiveHour = parseWindow(body.fiveHour, 'fiveHour', errors, now, true);
     value.weekly = parseWindow(body.weekly, 'weekly', errors, now);
 
     if (body.modelWeekly !== undefined && body.modelWeekly !== null) {
@@ -98,6 +141,13 @@ export function validateReading(body, now = Date.now()) {
       if (typeof d !== 'number' || !Number.isFinite(d) || d < 0 || d > 100000) errors.push('duetCreditUsd must be a number from 0 to 100000');
       else value.duetCreditUsd = Math.round(d * 100) / 100;
     }
+
+    value.fiveHourBoost = optionalBoost(body.fiveHourBoost, 'fiveHourBoost', errors);
+    value.weeklyBoost = optionalBoost(body.weeklyBoost, 'weeklyBoost', errors);
+    value.holiday = optionalHoliday(body.holiday, errors, now);
+    value.freeResetBy = optionalDate(body.freeResetBy, 'freeResetBy', errors, now);
+    value.duet = optionalMoney(body.duet, 'duet', errors, now);
+    value.duetDaily = optionalMoney(body.duetDaily, 'duetDaily', errors, now);
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, value };

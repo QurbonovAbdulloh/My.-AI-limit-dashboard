@@ -34,14 +34,64 @@ async function getJson(url) {
 }
 
 // ---------- cards ----------
-function metric(name, w, now) {
+const badge = (boost) => (boost ? ` <span class="badge">${esc(boost)}x</span>` : '');
+
+function resetSub(iso, now) {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  return ms <= now
+    ? `<div class="metric-sub note">Reset ${whenLabel(iso, now)}. Refresh to see the new figure.</div>`
+    : `<div class="metric-sub">Resets in ${span(ms - now)} · ${whenLabel(iso, now)}</div>`;
+}
+
+function metric(name, w, now, boost = null) {
+  if (!w.resetsAt) {
+    // Only the 5-hour limit: no window is running because no message was sent in the last 5 hours.
+    return `<div class="metric">
+    <div class="metric-row"><span class="metric-name">${esc(name)}${badge(boost)}</span><span class="metric-val">${w.percent}%</span></div>
+    <div class="bar"><span class="${barClass(w.percent)}" data-pct="${w.percent}"></span></div>
+    <div class="metric-sub">Not started. It starts with your next message.</div></div>`;
+  }
   const passed = Date.parse(w.resetsAt) <= now;
   const sub = passed
     ? `<div class="metric-sub note">Reset ${whenLabel(w.resetsAt, now)}. Refresh to see the new figure.</div>`
     : `<div class="metric-sub">Resets in ${span(Date.parse(w.resetsAt) - now)} · ${whenLabel(w.resetsAt, now)}</div>`;
   return `<div class="metric">
-    <div class="metric-row"><span class="metric-name">${esc(name)}</span><span class="metric-val ${passed ? 'grey' : ''}">${w.percent}%</span></div>
+    <div class="metric-row"><span class="metric-name">${esc(name)}${badge(boost)}</span><span class="metric-val ${passed ? 'grey' : ''}">${w.percent}%</span></div>
     <div class="bar"><span class="${passed ? 'grey' : barClass(w.percent)}" data-pct="${w.percent}"></span></div>${sub}</div>`;
+}
+
+/** A dollar limit like "$24.15 / $500 used", with a bar. */
+function moneyMetric(name, d, now, sub = false) {
+  const pct = Math.min(100, Math.round((d.usedUsd / d.limitUsd) * 100));
+  return `<div class="metric${sub ? ' sub-metric' : ''}">
+    <div class="metric-row"><span class="metric-name">${esc(name)}</span><span class="metric-money">${money(d.usedUsd)} / ${money(d.limitUsd)} used</span></div>
+    <div class="bar"><span class="${barClass(pct)}" data-pct="${pct}"></span></div>${resetSub(d.resetsAt, now)}</div>`;
+}
+
+/** Holiday usage, Duet credit, the 24-hour limit and the free reset offer, as the Usage page shows them. */
+function covered(r, now) {
+  let html = '';
+  if (r.freeResetBy) {
+    const by = Date.parse(r.freeResetBy);
+    html += by > now
+      ? `<div class="offer">Free limit reset available. Use it on Claude's Usage page by ${whenLabel(r.freeResetBy, now)}.</div>`
+      : `<div class="offer grey">The free limit reset offer ended ${whenLabel(r.freeResetBy, now)}.</div>`;
+  }
+  if (r.holiday) {
+    const parts = [];
+    if (r.holiday.multiplier) parts.push(`${r.holiday.multiplier}x as far`);
+    if (r.holiday.endsAt) parts.push(`ends ${fmtDay(Date.parse(r.holiday.endsAt))}`);
+    html += `<div class="duet"><span>Holiday usage</span><span class="v">${esc(parts.join(' · '))}</span></div>`;
+  }
+  if (r.duet) html += moneyMetric('Claude Duet credit', r.duet, now);
+  if (r.duetDaily) html += moneyMetric('24-hour limit', r.duetDaily, now, true);
+  if (!r.duet && !r.duetDaily) {
+    html += `<div class="duet"><span>Claude Duet credit left</span>${r.duetCreditUsd == null
+      ? '<span class="v grey">not shown for this account</span>'
+      : `<span class="v">${money(r.duetCreditUsd)}</span>`}</div>`;
+  }
+  return `<div class="covered"><div class="covered-title">Usage covered for you</div>${html}</div>`;
 }
 
 function failBox(a, now) {
@@ -60,11 +110,9 @@ function card(a, now) {
     if (st === 'failed-empty') body += failBox(a, now);
   } else {
     const r = a.last;
-    body = metric('5-hour limit', r.fiveHour, now) + metric('Weekly limit', r.weekly, now)
+    body = metric('5-hour limit', r.fiveHour, now, r.fiveHourBoost) + metric('Weekly limit', r.weekly, now, r.weeklyBoost)
       + (r.modelWeekly ? metric(`Weekly limit (${r.modelWeekly.name})`, r.modelWeekly, now) : '')
-      + `<div class="duet"><span>Claude Duet credit left</span>${r.duetCreditUsd == null
-        ? '<span class="v grey">not shown for this account</span>'
-        : `<span class="v">${money(r.duetCreditUsd)}</span>`}</div>`
+      + covered(r, now)
       + `<div class="card-foot ${st === 'stale' ? 'stale' : ''}">Last refreshed ${ago(r.readAt, now)} (${whenLabel(r.readAt, now)})${st === 'stale' ? '. Data is more than 3 hours old.' : ''}</div>`
       + (st === 'failed' ? failBox(a, now) : '');
   }
@@ -72,6 +120,12 @@ function card(a, now) {
 }
 
 // ---------- history ----------
+function duetCell(r) {
+  if (r.duet) return `${money(r.duet.usedUsd)} / ${money(r.duet.limitUsd)}`;
+  if (r.duetCreditUsd != null) return `${money(r.duetCreditUsd)} left`;
+  return '<span class="dash">–</span>';
+}
+
 function historyHtml(now) {
   const labels = state.accounts.map((a) => a.label);
   const chip = (v, text) => `<button class="chip ${hist.filter === v ? 'on' : ''}" data-filter="${esc(v)}">${esc(text)}</button>`;
@@ -79,11 +133,11 @@ function historyHtml(now) {
   if (!hist.total) {
     return `${html}<div class="table-wrap"><div class="empty-card">No refreshes yet. Each click on Refresh in the extension adds a row here.</div></div></section>`;
   }
-  html += '<div class="table-wrap"><table><thead><tr><th>Time</th><th>Account</th><th class="num">5-hour</th><th class="num">Weekly</th><th class="num">Duet credit</th><th>Status</th></tr></thead><tbody>';
+  html += '<div class="table-wrap"><table><thead><tr><th>Time</th><th>Account</th><th class="num">5-hour</th><th class="num">Weekly</th><th class="num">Duet credit</th><th class="num">Duet 24-hour</th><th>Status</th></tr></thead><tbody>';
   for (const r of hist.rows) {
     html += r.status === 'ok'
-      ? `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num">${r.fiveHour.percent}%</td><td class="num">${r.weekly.percent}%${r.modelWeekly ? ` <span class="dash">(${esc(r.modelWeekly.name)} ${r.modelWeekly.percent}%)</span>` : ''}</td><td class="num">${r.duetCreditUsd == null ? '<span class="dash">–</span>' : money(r.duetCreditUsd)}</td><td>OK</td></tr>`
-      : `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="err">Failed: ${esc(r.reason)}</td></tr>`;
+      ? `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num">${r.fiveHour.percent}%${r.fiveHour.resetsAt ? '' : ' <span class="dash">(not started)</span>'}</td><td class="num">${r.weekly.percent}%${r.modelWeekly ? ` <span class="dash">(${esc(r.modelWeekly.name)} ${r.modelWeekly.percent}%)</span>` : ''}</td><td class="num">${duetCell(r)}</td><td class="num">${r.duetDaily ? `${money(r.duetDaily.usedUsd)} / ${money(r.duetDaily.limitUsd)}` : '<span class="dash">–</span>'}</td><td>OK</td></tr>`
+      : `<tr><td>${whenLabel(r.readAt, now)}</td><td>${esc(r.label)}</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="num dash">–</td><td class="err">Failed: ${esc(r.reason)}</td></tr>`;
   }
   html += '</tbody></table></div>';
   if (hist.rows.length < hist.total) html += '<button class="more" id="more">Show more</button>';

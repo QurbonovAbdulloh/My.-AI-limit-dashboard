@@ -21,9 +21,12 @@ const OUTCOMES = {
 
 function figuresLine(f) {
   if (!f) return '';
-  const parts = [`5-hour ${Math.round(f.fiveHour.percent)}%`, `weekly ${Math.round(f.weekly.percent)}%`];
+  const five = `5-hour ${Math.round(f.fiveHour.percent)}%${f.fiveHour.resetsAt ? '' : ' (not started)'}`;
+  const parts = [five, `weekly ${Math.round(f.weekly.percent)}%`];
   if (f.modelWeekly) parts.push(`${f.modelWeekly.name} ${Math.round(f.modelWeekly.percent)}%`);
-  if (f.duetCreditUsd != null) parts.push(`Duet $${f.duetCreditUsd.toFixed(2)}`);
+  if (f.duet) parts.push(`Duet $${f.duet.usedUsd.toFixed(2)} / $${f.duet.limitUsd} used`);
+  else if (f.duetCreditUsd != null) parts.push(`Duet $${f.duetCreditUsd.toFixed(2)} left`);
+  if (f.duetDaily) parts.push(`24h $${f.duetDaily.usedUsd.toFixed(2)} / $${f.duetDaily.limitUsd}`);
   return parts.join(' \u00b7 ');
 }
 

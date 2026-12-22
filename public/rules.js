@@ -46,8 +46,9 @@ export function cardState(account, now) {
   return 'ok';
 }
 
+// A 5-hour limit with no reset time has no window running, so nothing can have reset.
 const anyResetPassed = (r, now) => [r.fiveHour, r.weekly, r.modelWeekly]
-  .some((w) => w && t(w.resetsAt) <= now);
+  .some((w) => w && w.resetsAt && t(w.resetsAt) <= now);
 
 /**
  * SPEC 4.5. Returns {warn, text} or {warn: false, label, why}.
@@ -61,7 +62,9 @@ export function betterChoice(accounts, now) {
   // stable sort: on a full tie the first (left) account stays first
   const best = [...candidates].sort((x, y) =>
     x.last.fiveHour.percent - y.last.fiveHour.percent || x.last.weekly.percent - y.last.weekly.percent)[0];
-  let why = `5-hour limit ${best.last.fiveHour.percent}% used`;
+  let why = best.last.fiveHour.resetsAt
+    ? `5-hour limit ${best.last.fiveHour.percent}% used`
+    : `5-hour limit ${best.last.fiveHour.percent}% used, not started yet`;
   for (const a of accounts) {
     if (!candidates.includes(a)) why += `; ${a.label} is at ${a.last.weekly.percent}% of its weekly limit`;
   }

@@ -203,3 +203,9 @@ Stage 1 must do **one real read in each Chrome profile** with throwaway code and
 4. Do both accounts give the same format?
 
 If neither method works reliably, we stop and decide together (for example, a manual "copy from page" helper) before building the dashboard.
+
+## Changes after the first test (22 Dec 2026)
+
+- **5-hour window not started.** When an account hasn't sent a message in the last 5 hours, Claude returns the 5-hour limit with no reset time (or as null). That now counts as a good reading: 0% used, "Not started". A missing 5-hour field is still an error. If the 5-hour value can't be read, the popup's details show its shape (keys and types only).
+- **Every figure on Settings > Usage is shown** on each account's card and in history: the 2x badges on the 5-hour and weekly limits, holiday usage (multiplier and end date), the free limit reset offer and its deadline (shown only, never pressed), Claude Duet credit $used / $limit with its reset time, and the Duet 24-hour limit $used / $limit with its reset time.
+- These extra figures are read from the Usage page text (way 2), so each Refresh briefly opens that page in a background tab. The two main limits still come from way 1 when it has them. The popup's details list every field of Claude's usage answer (keys and types only), so the extras can later be read from it instead.

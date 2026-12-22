@@ -7,7 +7,7 @@
 // to claude.ai by itself, and this extension has no "cookies" permission, so it
 // cannot read them. Only the parsed numbers leave this file.
 
-import { parseApiUsage, pickOrganization, parsePageText, debugLines, missingFigures } from './parse.js';
+import { parseApiUsage, pickOrganization, parsePageText, debugLines, missingFigures, rawFiveHour, describeShape, describeFields, NO_EXTRAS } from './parse.js';
 
 const BASE = 'https://claude.ai';
 const USAGE_PAGE = `${BASE}/settings/usage`;
@@ -34,8 +34,17 @@ async function getJson(path, log) {
   return res.json();
 }
 
+const fiveText = (w) => (w.resetsAt ? `5-hour ${w.percent}% resets ${w.resetsAt}` : `5-hour ${w.percent}% (no active window)`);
+const money = (d) => `$${d.usedUsd} / $${d.limitUsd} used${d.resetsAt ? ` resets ${d.resetsAt}` : ''}`;
+const describeExtras = (r) => [
+  `2x: session ${r.fiveHourBoost ?? '-'}, week ${r.weeklyBoost ?? '-'}`,
+  r.holiday ? `holiday ${r.holiday.multiplier ?? '?'}x ends ${r.holiday.endsAt ?? '?'}` : 'holiday: not shown',
+  r.freeResetBy ? `free reset by ${r.freeResetBy}` : 'free reset: not offered',
+  r.duet ? `Duet credit ${money(r.duet)}` : 'Duet credit: not shown',
+  r.duetDaily ? `Duet 24-hour ${money(r.duetDaily)}` : 'Duet 24-hour: not shown',
+].join(' | ');
 const describe = (r) => [
-  r.fiveHour ? `5-hour ${r.fiveHour.percent}% resets ${r.fiveHour.resetsAt}` : '5-hour: not found',
+  r.fiveHour ? fiveText(r.fiveHour) : '5-hour: not found',
   r.weekly ? `weekly ${r.weekly.percent}% resets ${r.weekly.resetsAt}` : 'weekly: not found',
   r.modelWeekly ? `${r.modelWeekly.name} weekly ${r.modelWeekly.percent}%` : 'one-model weekly: not shown',
   r.duetCreditUsd !== null ? `Duet $${r.duetCreditUsd}` : 'Duet credit: not shown',
@@ -48,8 +57,14 @@ export async function readViaApi(log) {
   if (!org) throw new Error('no organization found for this account');
   const json = await getJson(`/api/organizations/${encodeURIComponent(org.uuid)}/usage`, log);
   log(`usage answer has fields: ${Object.keys(json || {}).join(', ') || '(none)'}`);
+  log('field shapes (keys and types only):');
+  for (const line of describeFields(json)) log(line);
   const r = parseApiUsage(json);
   log(`way 1 found: ${describe(r)}`);
+  if (!r.fiveHour) {
+    // Keys and types only, so a new shape can be fixed quickly without logging anything private.
+    log(`five_hour shape: ${describeShape(rawFiveHour(json))}`);
+  }
   return r;
 }
 
@@ -75,6 +90,15 @@ async function grabPageText() {
     if (/\/(login|logout)/.test(location.pathname)) break;
     await new Promise((r) => setTimeout(r, 500));
   }
+  // The lower parts (Duet credit) can appear a moment later: wait until the text stops changing.
+  let last = '';
+  const settle = Date.now() + 5000;
+  while (Date.now() < settle) {
+    const cur = document.body ? document.body.innerText : '';
+    if (cur && cur === last) break;
+    last = cur;
+    await new Promise((r) => setTimeout(r, 800));
+  }
   return { path: location.pathname, text: document.body ? document.body.innerText.slice(0, 50000) : '' };
 }
 
@@ -88,6 +112,7 @@ export async function readViaPage(log) {
     if (/\/(login|logout)/.test(path || '')) throw new ReadError('not_signed_in', 'Not signed in to Claude in this profile');
     const r = parsePageText(text, Date.now());
     log(`way 2 found: ${describe(r)}`);
+    log(`way 2 extras: ${describeExtras(r)}`);
     if (missingFigures(r)) {
       log('lines on the page that look like usage:');
       for (const l of debugLines(text)) log(`  > ${l}`);
@@ -98,16 +123,22 @@ export async function readViaPage(log) {
   }
 }
 
+const pickExtras = (r) => ({
+  fiveHourBoost: r?.fiveHourBoost ?? null, weeklyBoost: r?.weeklyBoost ?? null, holiday: r?.holiday ?? null,
+  freeResetBy: r?.freeResetBy ?? null, duet: r?.duet ?? null, duetDaily: r?.duetDaily ?? null,
+});
+
 /**
- * Returns { method, fiveHour, weekly, modelWeekly, duetCreditUsd } or throws ReadError.
+ * Returns { method, fiveHour, weekly, modelWeekly, duetCreditUsd, ...extras } or throws ReadError.
+ * The two limits come from way 1 when it has both, otherwise from way 2.
+ * The other Usage page figures always come from way 2 (the page text).
  * log(message) collects a step-by-step record for the popup's Details panel.
  */
 export async function readUsage(log) {
   let api = null;
   try {
     api = await readViaApi(log);
-    if (!missingFigures(api)) return { method: 'api', ...api };
-    log('way 1 did not give both limits, trying way 2');
+    if (missingFigures(api)) log('way 1 did not give both limits');
   } catch (e) {
     if (e.code === 'not_signed_in') throw e;
     log(`way 1 failed: ${e.message}`);
@@ -116,17 +147,21 @@ export async function readUsage(log) {
   let page = null;
   try {
     page = await readViaPage(log);
-    if (!missingFigures(page)) {
-      // Keep the optional figures from way 1 if only way 1 had them.
-      return {
-        method: 'page', ...page,
-        modelWeekly: page.modelWeekly ?? api?.modelWeekly ?? null,
-        duetCreditUsd: page.duetCreditUsd ?? api?.duetCreditUsd ?? null,
-      };
-    }
   } catch (e) {
-    if (e.code === 'not_signed_in') throw e;
+    if (e.code === 'not_signed_in' && (!api || missingFigures(api))) throw e;
     log(`way 2 failed: ${e.message}`);
+  }
+
+  const extras = page ? pickExtras(page) : { ...NO_EXTRAS };
+  if (api && !missingFigures(api)) {
+    return { method: 'api', ...api, ...extras, duetCreditUsd: api.duetCreditUsd ?? page?.duetCreditUsd ?? null };
+  }
+  if (page && !missingFigures(page)) {
+    return {
+      method: 'page', ...page, ...extras,
+      modelWeekly: page.modelWeekly ?? api?.modelWeekly ?? null,
+      duetCreditUsd: page.duetCreditUsd ?? api?.duetCreditUsd ?? null,
+    };
   }
 
   const best = [api, page].filter(Boolean).sort((a, b) => (missingFigures(a)?.length ?? 0) - (missingFigures(b)?.length ?? 0))[0];

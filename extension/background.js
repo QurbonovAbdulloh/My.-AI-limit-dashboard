@@ -89,6 +89,9 @@ async function run(kind) {
         label: settings.label, installId, readAt, status: 'ok', method: figures.method,
         fiveHour: figures.fiveHour, weekly: figures.weekly,
         modelWeekly: figures.modelWeekly ?? null, duetCreditUsd: figures.duetCreditUsd ?? null,
+        fiveHourBoost: figures.fiveHourBoost ?? null, weeklyBoost: figures.weeklyBoost ?? null,
+        holiday: figures.holiday ?? null, freeResetBy: figures.freeResetBy ?? null,
+        duet: figures.duet ?? null, duetDaily: figures.duetDaily ?? null,
       };
     }
 

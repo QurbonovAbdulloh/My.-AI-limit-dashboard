@@ -75,6 +75,18 @@ test('full flow', { skip: !DB && 'set TEST_DATABASE_URL to run' }, async () => {
   r = await send(okReading('Account B', 'install-bbbb', 78, 64));
   assert.equal(r.status, 201);
 
+  // B again, with the 5-hour window not started and every other Usage page figure
+  r = await send({
+    ...okReading('Account B', 'install-bbbb', 0, 64),
+    fiveHour: { percent: 0, resetsAt: null },
+    fiveHourBoost: 2, weeklyBoost: 2,
+    holiday: { multiplier: 2, endsAt: new Date(Date.now() + 10 * 864e5).toISOString() },
+    freeResetBy: new Date(Date.now() + 3 * 864e5).toISOString(),
+    duet: { usedUsd: 24.15, limitUsd: 500, resetsAt: new Date(Date.now() + 6 * 864e5).toISOString() },
+    duetDaily: { usedUsd: 24.15, limitUsd: 75, resetsAt: null },
+  });
+  assert.equal(r.status, 201);
+
   // a failed attempt for A
   r = await send({ label: 'Account A', installId: 'install-aaaa', status: 'error', reason: 'not signed in to Claude in this Chrome profile', readAt: new Date().toISOString() });
   assert.equal(r.status, 201);
@@ -86,6 +98,16 @@ test('full flow', { skip: !DB && 'set TEST_DATABASE_URL to run' }, async () => {
   assert.equal(a.last.duetCreditUsd, 312.4);
   assert.equal(a.attempt.status, 'error');
   assert.equal(state.accounts[1].last.duetCreditUsd, null);
+  const b = state.accounts[1].last;
+  assert.deepEqual(b.fiveHour, { percent: 0, resetsAt: null });
+  assert.equal(b.fiveHourBoost, 2);
+  assert.equal(b.weeklyBoost, 2);
+  assert.equal(b.holiday.multiplier, 2);
+  assert.ok(b.freeResetBy);
+  assert.deepEqual({ ...b.duet, resetsAt: !!b.duet.resetsAt }, { usedUsd: 24.15, limitUsd: 500, resetsAt: true });
+  assert.deepEqual(b.duetDaily, { usedUsd: 24.15, limitUsd: 75, resetsAt: null });
+  assert.equal(a.last.duet, null);
+  assert.equal(a.last.holiday, null);
 
   // second profile using the same name gets the warning
   r = await send(okReading('Account A', 'install-cccc', 50, 20));
@@ -93,20 +115,25 @@ test('full flow', { skip: !DB && 'set TEST_DATABASE_URL to run' }, async () => {
 
   // history: newest first, filter, paging
   let h = await (await fetch(`${base}/api/history`, auth)).json();
-  assert.equal(h.total, 5);
+  assert.equal(h.total, 6);
   assert.equal(h.rows[0].label, 'Account A');
   h = await (await fetch(`${base}/api/history?label=Account%20B`, auth)).json();
-  assert.equal(h.total, 1);
+  assert.equal(h.total, 2);
   for (let i = 0; i < 25; i++) await send(okReading('Account B', 'install-bbbb', i, 64, 30 + i));
   h = await (await fetch(`${base}/api/history`, auth)).json();
   assert.equal(h.rows.length, 20);
-  assert.equal(h.total, 30);
+  assert.equal(h.total, 31);
   h = await (await fetch(`${base}/api/history?offset=20`, auth)).json();
-  assert.equal(h.rows.length, 10);
+  assert.equal(h.rows.length, 11);
 
   // database holds only the allowed columns
   const cols = (await pool.query(`SELECT column_name FROM information_schema.columns WHERE table_name='readings' ORDER BY ordinal_position`)).rows.map((c) => c.column_name);
-  assert.deepEqual(cols, ['id', 'label', 'install_id', 'read_at', 'received_at', 'status', 'reason', 'method', 'five_pct', 'five_reset', 'week_pct', 'week_reset', 'model_name', 'model_pct', 'model_reset', 'duet_usd']);
+  assert.deepEqual(cols, ['id', 'label', 'install_id', 'read_at', 'received_at', 'status', 'reason', 'method', 'five_pct', 'five_reset', 'week_pct', 'week_reset', 'model_name', 'model_pct', 'model_reset', 'duet_usd',
+    'five_boost', 'week_boost', 'holiday_mult', 'holiday_ends', 'free_reset_by',
+    'duet_used', 'duet_limit', 'duet_reset', 'duet24_used', 'duet24_limit', 'duet24_reset']);
+
+  // running the migration again on an existing table changes nothing
+  await migrate(pool);
 
   // dashboard page and logout
   r = await fetch(`${base}/`, auth);

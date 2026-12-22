@@ -53,3 +53,11 @@ test('better to use now: tie goes to the lower weekly, then the left card', () =
   assert.equal(betterChoice([acct('A', 40, 30), acct('B', 40, 20)], NOW).label, 'B');
   assert.equal(betterChoice([acct('A', 40, 20), acct('B', 40, 20)], NOW).label, 'A');
 });
+
+test('better to use now: a 5-hour window not started counts as 0% and is not a passed reset', () => {
+  const idle = acct('A', 0, 30); idle.last.fiveHour = { percent: 0, resetsAt: null };
+  const b = betterChoice([idle, acct('B', 10, 5)], NOW);
+  assert.equal(b.warn, false);
+  assert.equal(b.label, 'A');
+  assert.match(b.why, /not started yet/);
+});

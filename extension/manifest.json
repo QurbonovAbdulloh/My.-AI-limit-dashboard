@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Limit Sender",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "On click, reads this profile's Claude usage limits and sends only the numbers to your private dashboard.",
   "minimum_chrome_version": "116",
   "action": {

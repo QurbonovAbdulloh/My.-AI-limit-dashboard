@@ -50,3 +50,30 @@ test('one-model weekly limit is optional but checked', () => {
   assert.equal(r.value.modelWeekly.name, 'Opus');
   assert.equal(validateReading({ ...good(), modelWeekly: { name: '', percent: 30, resetsAt: 'x' } }, NOW).ok, false);
 });
+
+test('5-hour limit may have no reset time (window not started); weekly may not', () => {
+  const r = validateReading({ ...good(), fiveHour: { percent: 0, resetsAt: null } }, NOW);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value.fiveHour, { percent: 0, resetsAt: null });
+  assert.equal(validateReading({ ...good(), weekly: { percent: 0, resetsAt: null } }, NOW).ok, false);
+  assert.equal(validateReading({ ...good(), fiveHour: { percent: 0 } }, NOW).ok, false);
+});
+
+test('the other Usage page figures are accepted and checked', () => {
+  const r = validateReading({
+    ...good(), fiveHourBoost: 2, weeklyBoost: null,
+    holiday: { multiplier: 2, endsAt: '2027-01-02T19:00:00Z' },
+    freeResetBy: '2026-12-25T07:59:00Z',
+    duet: { usedUsd: 24.15, limitUsd: 500, resetsAt: '2026-12-29T04:00:00Z' },
+    duetDaily: { usedUsd: 24.154, limitUsd: 75, resetsAt: null },
+  }, NOW);
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.value.fiveHourBoost, 2);
+  assert.equal(r.value.duetDaily.usedUsd, 24.15);
+  assert.equal(r.value.duet.resetsAt.toISOString(), '2026-12-29T04:00:00.000Z');
+  assert.equal(validateReading({ ...good(), duet: { usedUsd: 1, limitUsd: 5, token: 'x' } }, NOW).ok, false);
+  assert.equal(validateReading({ ...good(), duet: { usedUsd: 1, limitUsd: 0 } }, NOW).ok, false);
+  assert.equal(validateReading({ ...good(), fiveHourBoost: 50 }, NOW).ok, false);
+  assert.equal(validateReading({ ...good(), holiday: { multiplier: 2, note: 'x' } }, NOW).ok, false);
+  assert.equal(validateReading({ ...good(), freeResetBy: 'soon' }, NOW).ok, false);
+});
